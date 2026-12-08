@@ -1,0 +1,37 @@
+# =====================================================================
+# ESTA CARPETA GUARDA ARCHIVOS QUE SUBE LA GENTE. NADA DE ACA SE EJECUTA.
+#
+# Es la defensa de fondo del sistema de imagenes. El PHP ya valida que lo
+# que suben sea una imagen de verdad y la vuelve a generar con GD, asi que
+# un .php disfrazado de .jpg no deberia poder llegar hasta aca. Esto es por
+# si esa primera defensa falla: aunque el archivo llegue, Apache lo manda
+# como texto en vez de correrlo.
+#
+# Dos defensas y no una porque el costo de equivocarse es que cualquiera
+# que pueda subir una foto pueda correr codigo en el servidor.
+# =====================================================================
+
+# Apache 2.4 (el que trae XAMPP)
+<FilesMatch "\.(php|php[0-9]|phtml|phar|pht|inc|cgi|pl|py|asp|aspx|jsp|sh|exe|bat|htaccess)$">
+    Require all denied
+</FilesMatch>
+
+# Por si algun modulo de PHP sigue enganchado igual
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Sin listado: que no se pueda ver la carpeta entera escribiendo la ruta
+Options -Indexes -ExecCGI
+AddHandler default-handler .php .phtml .phar .cgi .pl .py
+
+# Lo unico que se sirve de aca son imagenes
+<FilesMatch "\.(jpg|jpeg|png|webp)$">
+    Require all granted
+</FilesMatch>

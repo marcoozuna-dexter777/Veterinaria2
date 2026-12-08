@@ -1,0 +1,10 @@
+Este archivo tenia el codigo fuente de los procedimientos de la base, y vivia
+dentro de vistas/, o sea que se descargaba escribiendo la direccion en el
+navegador, sin sesion.
+
+Se vacio el 2026-11-10. El codigo de cualquier procedimiento se saca de la
+base cuando haga falta:
+
+    SELECT OBJECT_DEFINITION(OBJECT_ID('dbo.NombreDelProcedimiento'));
+
+o en SSMS, boton derecho sobre el procedimiento -> Script as -> CREATE To.

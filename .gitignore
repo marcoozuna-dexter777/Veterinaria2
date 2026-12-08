@@ -1,0 +1,85 @@
+# =====================================================================
+# QUE NO VA AL REPOSITORIO  -  Veterinaria2
+#
+# Lo primero de la lista es lo unico realmente urgente; el resto es
+# limpieza.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. CREDENCIALES  --  ESTO ES LO IMPORTANTE
+#
+# conexion/credenciales.php tiene el usuario y la contrasena de SQL
+# Server en texto plano. Si entra al repositorio queda en el historial
+# PARA SIEMPRE: borrarlo en un commit posterior no lo saca, sigue
+# estando en el commit viejo y cualquiera que clone lo tiene.
+#
+# Por eso esto tiene que estar ANTES del primer commit. Despues se
+# arregla, pero reescribiendo el historial, que es mucho mas trabajo.
+#
+# credenciales.ejemplo.php SI va: es la plantilla, con valores de
+# mentira, para que el que clone sepa que tiene que crear.
+# ---------------------------------------------------------------------
+conexion/credenciales.php
+
+# ---------------------------------------------------------------------
+# 2. LO QUE SUBEN LOS USUARIOS
+#
+# Las fotos de perfil y el logo son datos, no codigo. Ademas las fotos
+# son de personas reales.
+#
+# El .htaccess SI va: es el que apaga PHP en esa carpeta, o sea una
+# medida de seguridad, y tiene que viajar con el codigo. Por eso las
+# excepciones de abajo.
+# ---------------------------------------------------------------------
+archivos/*
+!archivos/.htaccess
+!archivos/index.html
+!archivos/logo/
+archivos/logo/*
+!archivos/logo/index.html
+!archivos/perfiles/
+archivos/perfiles/*
+!archivos/perfiles/index.html
+
+# ---------------------------------------------------------------------
+# 3. LOS ARCHIVOS DE DIAGNOSTICO
+#
+# Los diag_*.php y fix_*.php de la raiz son sondas de un solo uso que
+# se fueron escribiendo para medir cosas puntuales. Hoy son mas de 120
+# y casi todos pesan lo mismo porque son el mismo molde.
+#
+# Si alguno te sirve, sacalo de la lista o movelo a una carpeta con
+# nombre. Lo que no conviene es que el repositorio arranque con 120
+# archivos que nadie sabe para que son.
+# ---------------------------------------------------------------------
+diag_*.php
+fix_*.php
+_tmp_*.php
+_sp_dump.txt
+campos_faltantes_v1.php
+menu_niveles_v1.php
+menu_solicitud_v1.php
+migracion_orden_v1.php
+roles_aprobacion_v1.php
+
+# ---------------------------------------------------------------------
+# 4. COSAS DEL EDITOR Y DEL SISTEMA
+# ---------------------------------------------------------------------
+nbproject/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Archivos de bloqueo de Word: los crea Word mientras tenes el .docx
+# abierto y no sirven para nada afuera.
+~$*
+
+# ---------------------------------------------------------------------
+# 5. SALIDAS Y TEMPORALES
+# ---------------------------------------------------------------------
+Claude outputs/
+*.log
+*.bak
+*.tmp

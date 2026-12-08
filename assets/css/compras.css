@@ -1,0 +1,433 @@
+/* =========================================================================
+   Estilos del modulo Compras.
+
+   Antes esto vivia en dos bloques <style> dentro de
+   vistas/Compras/formulario_compras.php: uno arriba de todo y otro en medio
+   del HTML, entre el formulario y la tabla del detalle. Estaban ahi por dos
+   motivos que ya no aplican:
+
+     - El de arriba era <style type="text/tailwindcss">, o sea que lo
+       procesaba el CDN de Tailwind. Se podia hacer porque el CDN estaba
+       cargado en el mismo archivo. Pero su contenido es CSS comun (no usa
+       @apply ni ninguna directiva de Tailwind), asi que no necesita ese
+       tratamiento y funciona igual como hoja normal.
+     - El de abajo se fue escribiendo a medida que aparecian los problemas
+       de DataTables, y quedo pegado donde se noto el problema.
+
+   Consecuencias de tenerlos ahi: el navegador no puede cachear nada (van
+   embebidos en el HTML, que se regenera en cada request), el formulario
+   mezclaba estructura con presentacion, y un <style> en medio del <body>
+   obliga al navegador a recalcular estilos con la pagina ya empezada.
+
+   Se carga desde el <head> de vistas/Compras/index.php, DESPUES de
+   Bootstrap, para que las reglas de igual especificidad ganen por orden
+   (la de .modal-dialog es el caso).
+   ========================================================================= */
+
+
+/* -------------------------------------------------------------------------
+   Iconos Material Symbols: el eje variable de la fuente.
+   Sin esto los iconos salen en el peso por defecto de la variable font.
+   ------------------------------------------------------------------------- */
+.material-symbols-outlined {
+  font-variation-settings:
+  'FILL' 0,
+  'wght' 400,
+  'GRAD' 0,
+  'opsz' 24;
+}
+
+
+/* -------------------------------------------------------------------------
+   Campos deshabilitados: gris claro y cursor de "no se toca".
+   Los inputs del formulario no usan .form-control, asi que Bootstrap no los
+   pinta; sin esta regla un campo disabled se ve igual que uno editable.
+   ------------------------------------------------------------------------- */
+input:disabled, textarea:disabled, select:disabled {
+  background-color: #f6f7f8;
+  cursor: not-allowed;
+  color: #637588;
+}
+
+.dark input:disabled, .dark textarea:disabled, .dark select:disabled {
+  background-color: #1a252f;
+  color: #9da9b5;
+}
+
+
+/* -------------------------------------------------------------------------
+   El modal maneja su propio scroll en .modal-body; sin esto el dialogo
+   agrega una segunda barra.
+   ------------------------------------------------------------------------- */
+.modal-dialog {
+  overflow: hidden;
+}
+
+
+/* =====================================================================
+   Los avisos rojos de campo obligatorio, recien despues de intentar guardar.
+
+   Why: Tailwind genera `.tw-peer:invalid ~ .peer-invalid\:tw-block` y los
+   selects ya llevan la clase tw-peer, asi que los avisos por fin aparecen.
+   Pero un <select required> sin elegir esta :invalid desde que se abre el
+   modal: al dar de alta saldrian los 6 mensajes en rojo de entrada, como si
+   el formulario estuviera roto.
+
+   Con esto quedan ocultos hasta que el formulario tiene la clase 'validado',
+   que funciones_compras.js le pone en el primer intento de guardado fallido.
+   El selector gana por especificidad (1,2,0) contra la regla de Tailwind
+   (0,3,0), asi que no hace falta !important ni depende del orden de carga:
+   por eso puede vivir en un archivo aparte sin romperse.
+   ===================================================================== */
+form:not(.validado) .peer-invalid\:tw-block {
+    /* !important, y no una lista de ids.
+
+       La regla que genera Tailwind es `.tw-peer:invalid ~ .peer-invalid\:tw-block`
+       (especificidad 0,3,0). Para ganarle sin !important hace falta un id, que
+       es como estaba: `#comp_form:not(.validado)` (1,2,0). Pero eso obliga a
+       agregar el id de CADA formulario del sistema a este selector, y son doce
+       modulos: el primero que alguien se olvide de agregar aparece con todos
+       los avisos en rojo al abrirse y nadie va a saber por que.
+
+       Con `form:not(.validado)` (0,2,1) la regla pierde contra Tailwind, asi
+       que el !important es lo que la hace funcionar. Aca esta justificado:
+       estamos pisando a proposito una utilidad de framework, y la alternativa
+       es una lista que hay que mantener a mano. */
+    display: none !important;
+}
+
+
+/* =====================================================================
+   TITULOS DE COLUMNA EN UNA SOLA LINEA
+
+   "CODIGO PROVEEDOR" se partia en dos renglones: "CODIGO" arriba y
+   "PROVEEDOR" abajo. La tabla lleva class="display nowrap", pero esa clase
+   de DataTables solo alcanza a las CELDAS (td), no al encabezado.
+
+   Con scrollX la tabla ya scrollea de costado, asi que un titulo largo
+   ensancha la columna en vez de partirse, que es lo que se quiere.
+   ===================================================================== */
+#tabla_datos thead th,
+.dataTables_scrollHead thead th {
+    white-space: nowrap;
+}
+
+
+/* =====================================================================
+   ENCABEZADOS Y FILAS ALINEADOS ENTRE SI
+
+   Se veian disparejos porque el titulo y la celda no compartian ni la
+   alineacion ni el relleno: el tema de Velzon centra algunos <th>, DataTables
+   agrega su propio padding para la flechita de ordenar, y las celdas quedan a
+   la izquierda. A simple vista cada columna parecia corrida respecto de su
+   titulo.
+
+   Se fija lo mismo para los dos: alineado a la IZQUIERDA -que es como se lee
+   un texto y como quedan los codigos- y el mismo relleno horizontal. Solo la
+   columna de seleccion va centrada, porque ahi lo que se alinea es un
+   cuadradito y no un texto.
+
+   vertical-align: middle para que una fila con un texto largo, que ocupa dos
+   renglones, no deje al checkbox y al resto pegados arriba.
+   ===================================================================== */
+#tabla_datos thead th,
+.dataTables_scrollHead thead th,
+#tabla_datos tbody td,
+.dataTables_scrollBody tbody td {
+    text-align: left;
+    padding-left: 10px;
+    padding-right: 10px;
+    vertical-align: middle;
+}
+
+/* La de seleccion es la excepcion: es un control, no un dato. */
+#tabla_datos thead th.col-sel,
+.dataTables_scrollHead thead th.col-sel,
+#tabla_datos tbody td.col-sel,
+.dataTables_scrollBody tbody td.col-sel {
+    text-align: center;
+}
+
+
+/* =====================================================================
+   COLUMNA DE SELECCION
+
+   Primera columna de las grillas principales, igual que la grilla del
+   detalle de una compra: un checkbox por fila y otro en el encabezado para
+   marcar todas.
+
+   width fijo y chico: es una columna de control, no de datos, y sin el
+   ancho DataTables se lo reparte como si tuviera contenido.
+   ===================================================================== */
+#tabla_datos thead th.col-sel,
+#tabla_datos tbody td.col-sel {
+    width: 38px;
+    text-align: center;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+#tabla_datos .fila-check,
+#tabla_datos .check-todas {
+    cursor: pointer;
+    width: 15px;
+    height: 15px;
+    vertical-align: middle;
+}
+
+
+/* Estilo para fila seleccionada de la grilla del detalle */
+.fila-seleccionada {
+    background-color: #66b2ff !important;
+}
+
+.fila-seleccionada input {
+    background-color: #66b2ff !important;
+}
+
+
+/* =====================================================================
+   QUITAR EL ESPACIO ENTRE EL ENCABEZADO Y LAS FILAS
+   ---------------------------------------------------------------------
+   Con scrollY DataTables parte la tabla en dos: .dataTables_scrollHead
+   (encabezado) y .dataTables_scrollBody (filas). El hueco sale de:
+     1) Bootstrap: .table tiene margin-bottom: 1rem, y esa tabla es la
+        del encabezado -> 16px de aire debajo del <thead>.
+     2) DataTables clona el <thead> dentro del cuerpo para medir anchos;
+        queda oculto pero con padding/borde sigue ocupando alto.
+   La hoja de estilos oficial de DataTables corrige esto, pero en este
+   proyecto no se carga (solo esta el CSS de fixedColumns).
+
+   Va por id de wrapper y no a secas: .dataTables_scrollHead /
+   .dataTables_scrollBody las genera DataTables para CUALQUIER tabla con
+   scrollY, incluido el listado de atras. Sin el prefijo, abrir el modal le
+   cambiaria el encabezado a la grilla principal.
+
+   OJO: cada grilla de detalle nueva tiene que sumar su wrapper a esta lista,
+   si no le queda el hueco de 16px entre el encabezado y las filas. Le paso a
+   Solicitud de Compra el 2026-09-19 por eso mismo.
+   ===================================================================== */
+
+#tabla_datos_compras_wrapper .dataTables_scrollHead,
+#tabla_datos_compras_wrapper .dataTables_scrollHead table,
+#tabla_datos_compras_wrapper .dataTables_scrollHeadInner,
+#tabla_datos_compras_wrapper .dataTables_scrollHeadInner table,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollHead,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollHead table,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollHeadInner,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollHeadInner table {
+    margin-bottom: 0 !important;
+}
+
+#tabla_datos_compras_wrapper .dataTables_scrollBody,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollBody {
+    margin-top: 0 !important;
+    border-top: 0 !important;
+}
+
+#tabla_datos_compras_wrapper .dataTables_scrollBody> table,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollBody> table {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-top: 0 !important;
+}
+
+/* Encabezado clonado dentro del cuerpo: alto cero real */
+#tabla_datos_compras_wrapper .dataTables_scrollBody> table> thead> tr,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollBody> table> thead> tr {
+    height: 0 !important;
+}
+
+#tabla_datos_compras_wrapper .dataTables_scrollBody> table> thead> tr> th,
+#tabla_datos_compras_wrapper .dataTables_scrollBody> table> thead> tr> td,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollBody> table> thead> tr> th,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollBody> table> thead> tr> td {
+    height: 0 !important;
+    line-height: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    overflow: hidden !important;
+}
+
+#tabla_datos_compras_wrapper .dataTables_scrollBody> table> thead .dataTables_sizing,
+#tabla_datos_solicitudes_wrapper .dataTables_scrollBody> table> thead .dataTables_sizing {
+    display: block;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+}
+
+
+/* =========================================================================
+   GRILLA PRINCIPAL Y SUS MENUS DESPLEGABLES
+
+   Esto estaba dentro de vistas/Compras/index.php, pero no como un <style>
+   normal: lo imprimia un echo de PHP, adentro de un echo "<!DOCTYPE html>"
+   ... "<head>" que abria un segundo documento HTML anidado en el primero.
+   El navegador ignoraba esas etiquetas y el <style> terminaba suelto en el
+   medio del <body>.
+
+   Todas estas reglas ganan por especificidad contra Bootstrap (id, o dos
+   clases contra una), asi que moverlas al <head> no cambia cual gana. Las
+   de una sola etiqueta (table, th, td, button) PIERDEN contra las clases de
+   Bootstrap y de Tailwind tanto antes como ahora: siguen aplicando solo
+   donde no hay una clase que las pise.
+   ========================================================================= */
+
+/* ====== Ajustes generales de la tabla ====== */
+table {
+    width: 100%;
+}
+th, td {
+    padding: 8px;
+    text-align: left;
+    position: relative;
+}
+#tabla_datos th {
+    white-space: nowrap;   /* Evita saltos de linea */
+    width: auto;           /* Ajusta al contenido */
+}
+
+/* ====== Dropdown personalizado en la tabla ====== */
+.dropdown-content {
+    display: none;
+    position: absolute;
+    background-color: #f9f9f9;
+    min-width: 200px;
+    box-shadow: 0px 8px 16px rgba(0,0,0,0.2);
+    padding: 10px;
+    z-index: 1000;
+}
+th.active .dropdown-content {
+    display: block;
+}
+th .dropdown-content input[type='text'],
+th .dropdown-content button {
+    width: 100%;
+    padding: 5px;
+    margin-top: 5px;
+}
+
+/* ====== Botones ====== */
+button {
+    border: none;
+    padding: 10px 40px;
+}
+
+/* ====== Submenus ====== */
+.dropdown-submenu {
+    position: relative;
+}
+.dropdown-submenu > .dropdown-menu {
+    top: 0;
+    left: 100%;
+    margin-top: -1px;
+    display: none;
+    position: absolute;
+}
+.dropdown-submenu:hover > .dropdown-menu {
+    display: block;
+}
+
+/* ====== Asegurar que no se mezclen con Bootstrap ====== */
+.dt-buttons .dropdown-menu {
+    font-size: 14px;
+    z-index: 1050; /* mas alto que la tabla */
+}
+
+
+/* =========================================================================
+   PESTANAS DEL MODAL DE COMPRAS
+
+   Van en CSS y no en clases de Tailwind repetidas en cada boton: son dos
+   estados -activa y no activa- y escribirlos como quince clases por boton
+   significa que cambiar el color despues hay que hacerlo en los dos lugares
+   y acordarse de los dos.
+
+   Se resetea la apariencia de boton (fondo, borde, padding) porque el
+   navegador les pone la suya y compras.css tiene ademas una regla global
+   "button { border:none; padding:10px 40px }" que vino de la grilla.
+   ========================================================================= */
+
+.tab-compras {
+    display: inline-flex;
+    align-items: center;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 16px 4px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #637588;
+    cursor: pointer;
+}
+
+/* El icono de la pestana.
+
+   Marcas carga Tailwind y trae tw-mr-2 / tw-text-lg; los modulos que todavia
+   no lo cargan quedaban con el icono pegado al texto. Son los mismos valores
+   -8px y 18px-, asi que donde Tailwind esta, no cambia nada. */
+.tab-compras .material-symbols-outlined {
+    margin-right: 8px;
+    font-size: 18px;
+    line-height: 1;
+}
+
+/* La barra de pestanas en los modulos sin Tailwind: tw-flex y tw-space-x-4 no
+   existen ahi, y las dos pestanas salian pegadas una a la otra. */
+.nav-compras {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+}
+
+.tab-compras:hover {
+    color: #111921;
+}
+
+.tab-compras.activa {
+    color: #197fe6;              /* el mismo primary del tema */
+    border-bottom-color: #197fe6;
+    font-weight: 600;
+}
+
+
+/* =========================================================================
+   LA GRILLA DE CAMPOS DE LOS FORMULARIOS
+
+   POR QUE NO SE USA md:tw-grid-cols-4 COMO ANTES
+
+   Los prefijos de Tailwind -sm:, md:, lg:- miran el ancho de LA VENTANA, no
+   el del elemento. El modal esta limitado a 64rem, pero si la ventana mide
+   menos que eso el modal mide lo que entra... y los prefijos siguen mirando
+   la ventana. Con una ventana de 755px, md: (768px) no llega a activarse
+   NUNCA, asi que la grilla se quedaba en una sola columna aunque el modal
+   tuviera 740px de ancho disponible: los campos salian apilados uno abajo del
+   otro, con la etiqueta pegada al recuadro. Eso es lo que se veia.
+
+   Lo correcto seria una container query -que si mira el ancho del
+   contenedor-, pero lo probe en esta pagina y no funciona ni con el prefijo
+   tw- ni sin el, asi que no se puede depender de eso.
+
+   auto-fit + minmax resuelve lo mismo sin breakpoints y sin depender de
+   ningun plugin: "columnas de 210px como minimo, repartiendo el sobrante".
+   El navegador pone las que entren en el ANCHO REAL del contenedor, sea el
+   que sea. A 740px entran 3, a 1024px entran 4, en un telefono 1. No hay
+   numero magico que ajustar cuando cambie el ancho del modal.
+   ========================================================================= */
+
+.grilla-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+}
+
+/* La de auditoria lleva columnas mas anchas: son fechas y nombres de usuario,
+   y "23/10/2026 14:35" cortado en dos renglones no se lee. */
+.grilla-auditoria {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1.5rem;
+}

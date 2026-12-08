@@ -1,0 +1,138 @@
+ALTER PROCEDURE [dbo].[filtrar_todo]
+(
+    @tabla        VARCHAR(200),
+    @nombrecampos NVARCHAR(200),
+    @filtro       VARCHAR(10),
+    @valor        VARCHAR(MAX),
+    @valor2       VARCHAR(100),
+    @orden        VARCHAR(100),
+    @tipo         VARCHAR(100),
+    @codusu       INT = 0,
+    @fijado       BIT = 0
+)
+AS
+BEGIN
+    DECLARE @consulta    NVARCHAR(MAX);
+    DECLARE @tablas      NVARCHAR(MAX);
+    DECLARE @codigotabla INT;
+    DECLARE @val         NVARCHAR(MAX);
+    DECLARE @ordenar     NVARCHAR(MAX);
+    DECLARE @campos      NVARCHAR(MAX);
+    DECLARE @columna     NVARCHAR(MAX);
+
+    SET @codigotabla = (SELECT codtab FROM tabla WHERE nomtab = @tabla);
+
+    SET @columna = (SELECT dbo.campos.nomcamp
+                    FROM   dbo.tabla
+                    INNER JOIN dbo.campos ON dbo.tabla.codtab = dbo.campos.codtab
+                    WHERE  dbo.campos.nomcampver = @nombrecampos
+                      AND  dbo.tabla.nomtab      = @tabla
+                      AND  dbo.campos.estado     = 'SI');
+
+    IF @columna IS NULL
+    BEGIN
+        RAISERROR ('La columna "%s" no existe o no esta habilitada en la pantalla %s.', 16, 1, @nombrecampos, @tabla);
+        RETURN;
+    END
+
+    SET @tablas = @tabla;
+
+    /* 'notin' es el nuevo */
+    IF @filtro NOT IN ('=', '<>', '>', '<', '>=', '<=', 'like', 'in', 'notin')
+        SET @filtro = '=';
+
+    IF UPPER(LTRIM(RTRIM(ISNULL(@orden, '')))) NOT IN ('ASC', 'DESC')
+        SET @orden = 'asc';
+
+    UPDATE dbo.TablaTemporalFiltros
+    SET    filtro = @filtro, valor = @valor, valor2 = @valor2,
+           orden  = @orden,  tipo  = @tipo,  fijado = @fijado
+    WHERE  codusu = @codusu AND codigotabla = @codigotabla AND nombretabla = @columna;
+
+    IF @@ROWCOUNT = 0
+        INSERT INTO dbo.TablaTemporalFiltros
+               (codusu, codigotabla, nombretabla, filtro, valor, valor2, orden, tipo, fijado)
+        VALUES (@codusu, @codigotabla, @columna, @filtro, @valor, @valor2, @orden, @tipo, @fijado);
+
+    BEGIN TRY
+
+        SET ANSI_WARNINGS OFF;
+
+        ;WITH cond AS (
+            SELECT condicion =
+                CASE
+                    /* Es uno de. Lista vacia -> no filtra. */
+                    WHEN f.filtro = 'in'
+                        THEN CASE WHEN lista.txt IS NULL THEN '1=1'
+                                  ELSE f.nombretabla + ' IN (' + lista.txt + ')' END
+
+                    /* No es uno de. Se agrega OR IS NULL para que las filas
+                       sin valor no desaparezcan: ver el punto 1 del
+                       encabezado. Lista vacia -> no filtra. */
+                    WHEN f.filtro = 'notin'
+                        THEN CASE WHEN lista.txt IS NULL THEN '1=1'
+                                  ELSE '(' + f.nombretabla + ' NOT IN (' + lista.txt + ')'
+                                     + ' OR ' + f.nombretabla + ' IS NULL)' END
+
+                    WHEN f.tipo = 'CONTIENE'
+                        THEN f.nombretabla + ' LIKE ' + ' ''' + '%' + REPLACE(ISNULL(f.valor, ''), '''', '''''') + '%' + ''''
+
+                    WHEN f.tipo = 'ENTRE'
+                        THEN '((' + f.nombretabla + '>' + '''' + REPLACE(ISNULL(f.valor,  ''), '''', '''''') + '''' + ')'
+                           + ' and ' +
+                             '(' + f.nombretabla + '<' + '''' + REPLACE(ISNULL(f.valor2, ''), '''', '''''') + '''' + '))'
+
+                    ELSE
+                        f.nombretabla
+                      + CASE WHEN f.filtro IN ('=', '<>', '>', '<', '>=', '<=') THEN f.filtro ELSE '=' END
+                      + '''' + REPLACE(ISNULL(f.valor, ''), '''', '''''') + ''''
+                END
+            FROM dbo.TablaTemporalFiltros f
+            OUTER APPLY (
+                SELECT txt = STRING_AGG('''' + REPLACE(LTRIM(RTRIM(s.value)), '''', '''''') + '''', ',')
+                FROM   STRING_SPLIT(REPLACE(ISNULL(f.valor, ''), CHAR(13), ''), CHAR(10)) s
+                WHERE  LTRIM(RTRIM(s.value)) <> ''
+            ) lista
+            WHERE f.codusu      = @codusu
+              AND f.codigotabla = @codigotabla
+        )
+        SELECT @val = STRING_AGG(condicion, ' and ')
+        FROM   cond
+        WHERE  condicion IS NOT NULL;
+
+        /* WITHIN GROUP: el mismo orden que usan listar, buscar_cabeceras y
+           filtrar_todo1. Sin el, el orden lo decidia el motor y al filtrar
+           las celdas podian salir corridas respecto de los titulos. */
+        SET @campos = (SELECT STRING_AGG(c.nomcamp, ', ')
+                              WITHIN GROUP (ORDER BY ISNULL(c.orden, c.codcamp), c.codcamp)
+                       FROM   dbo.campos c
+                       INNER JOIN dbo.tabla t ON c.codtab = t.codtab
+                       WHERE  t.nomtab = @tabla
+                         AND  c.estado = 'SI'
+                         AND  c.nomcamp IS NOT NULL);
+
+        SET ANSI_WARNINGS ON;
+
+        SET @ordenar = (SELECT orden FROM dbo.TablaTemporalFiltros
+                        WHERE codusu = @codusu AND codigotabla = @codigotabla AND nombretabla = @columna);
+
+        IF UPPER(LTRIM(RTRIM(ISNULL(@ordenar, '')))) NOT IN ('ASC', 'DESC')
+            SET @ordenar = 'asc';
+
+        IF ((SELECT COUNT(camposjoin) FROM campos WHERE codtab = @codigotabla) > 0)
+            SET @tablas = (SELECT camposjoin FROM campos WHERE codtab = @codigotabla AND camposjoin <> 'null');
+
+        SET @consulta = N' select distinct ' + @campos + ' from ' + @tablas
+                      + CASE WHEN @val IS NOT NULL AND @val <> '' THEN ' where ' + @val ELSE '' END
+                      + CASE WHEN @ordenar IS NOT NULL THEN ' order by ' + @columna + ' ' + @ordenar ELSE '' END;
+
+        UPDATE campos SET filtro = 'SI' WHERE codtab = @codigotabla AND nomcamp = @columna;
+
+        EXEC sp_executesql @consulta;
+
+    END TRY
+    BEGIN CATCH
+        SET ANSI_WARNINGS ON;
+        THROW;
+    END CATCH;
+END
