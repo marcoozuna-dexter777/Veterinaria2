@@ -34,6 +34,6 @@ return array(
     'usuario'  => 'veterinaria_app',
 
     /* La contrasena que pusiste en el script. */
-    'password' => 'PONE_ACA_LA_CONTRASENA',
+    'password' => 'CAMBIAR_ESTA_CONTRASENA_2026',
 
 );
